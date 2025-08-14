@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -16,19 +17,29 @@ class AuthController extends Controller
     // Proses login
     public function login(Request $request)
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
+        $request->validate([
+            'username' => 'required',
+            'password' => 'required',
         ]);
 
-        // Attempt login
-        if (Auth::attempt($credentials, $request->filled('remember'))) {
-            $request->session()->regenerate();
-            return redirect()->intended(route('dashboard'))->with('success', 'Login berhasil!');
+        $username = $request->input('username');
+        $password = $request->input('password');
+
+        // Query manual ke PostgreSQL
+        $user = DB::connection('pgsql')
+                  ->table('users')
+                  ->where('username', $username)
+                  ->where('password', $password) // plaintext
+                  ->first();
+
+        if ($user) {
+            // Login sukses, bisa redirect ke dashboard
+            return redirect()->route('dashboard')->with('success', 'Login berhasil!');
         }
 
-        return back()->with('error', 'Email atau password salah')->withInput();
+        return back()->with('error', 'Username atau password salah')->withInput();
     }
+
 
     // Halaman dashboard
     public function dashboard()
